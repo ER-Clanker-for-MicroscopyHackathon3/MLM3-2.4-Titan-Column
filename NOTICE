@@ -1,0 +1,18 @@
+MLM3 · 2.4 · Titan column reconstruction
+Private candidate for author review. Redistribution is not yet approved.
+Confirm contributor credits, permissions, pre-event work and an appropriate
+license for original code before publication. No model weights included.
+
+Challenge: Christoph Koch, Manish Kumar and Meng Zhao.
+MLM3_Challenges: Copyright 2026 Christoph T. Koch, Apache-2.0.
+https://github.com/christophys/MLM3_Challenges
+
+Scientific dependencies are obtained separately, not bundled:
+EDMORE and emtwin, including the talos-twin public column interface.
+Copyright 2026 the EDMORE contributors; emtwin Copyright 2026 Christoph T. Koch.
+See the project and component notices; no proprietary client or assets included.
+https://github.com/ben-mengz/EDMORE/tree/aaf8d5f9cf0cb6f18fd68546ea89dbd1fcdcf0ae
+TemGymCore, including the differentiable axial maps and image model.
+Review its GPL-3.0-only terms before distribution.
+https://github.com/TemGym/TemGymCore/tree/502321681a6db1830f3a1b3b05245cf4c4fdf501
+JAX, NumPy, SciPy and the other pinned Python packages retain their own terms.

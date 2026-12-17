@@ -1,0 +1,26 @@
+{
+  "adapter": "c6630de27c64184a44e5893f9503deef9a3612c1",
+  "files": {
+    ".gitignore": "e8c7e3d83d17e2180f253453a9cba57b4036d56d360e0288cc4e41a004c4a3e2",
+    "NOTICE": "d6b7372f82cce55665f8be2f5ff560d4643963922c3a665f0cbdb64c41cc8f81",
+    "README.md": "37768dac03f15fe2be5252ac07c0c85f1863bb57c523dc8e8f745f509c52292e",
+    "check_setup.py": "8e75bc0933fef5a81d116de4a61b5c7898caf57135e77bf527c1feafcfdeb72b",
+    "checks/http_budget_smoke.py": "3b2a3b645aa2592c9bf1e31877112deaa835810d3495d00ba420b3923f517af7",
+    "requirements-http-cpu.txt": "950e437a9236b8a69c5311be029220e83702c043a4c4c805c8ddf5df6ec9ac7a",
+    "solve.py": "9b14d4af61dbef1bacdf99a406c4b4976589b07a589b3f7cbd0ae032d2df4bbc",
+    "tests/test_column_fit.py": "e3ada316493096e1984a35cc3ca89d8dedc8014a5166af8fa795e56b69baacb4",
+    "tests/test_http_guards.py": "c6af176452434e9ed2a5ca84d566683ee527a8d4b70f7dc67b5fefaa0c9a3ec4",
+    "tests/test_solve_submission.py": "3ee0f8ad733b3ab9daf08812edbb5d209f055b2807e0b2c541a3331058fdfd5d",
+    "tests/test_temgym_forecast.py": "3da087b3a5f2d0fdb38cba58b600b36fd5e36939e2fd53b4a7d8f330fca202b6",
+    "tests/test_temgym_restart_choice.py": "63f6e2cfd8b8e060ebf2860f0dc61a2355802386ea8910429fe673898f680671",
+    "titanlab/__init__.py": "da951d29a7474ad2b014ae537595a3958bf468d1e6bf0528e84aa4271258e739",
+    "titanlab/temgym/__init__.py": "786a1998a58149fc6ab5bf6ddad7dce65c8e92f92232e2598b6fb31a4ab55690",
+    "titanlab/temgym/column_fit.py": "9ee8208437eb488d410c18da5d7c8b6b916146ab9f056fa94e84e99f44940fac",
+    "titanlab/temgym/forecast_record.py": "7900b61a47505c3ed74d87df9a894b62f6f104835f1569a32b999bdafa420d7c",
+    "titanlab/temgym/optics.py": "a8f71485a72f9e0d25711daa594fcbf8814e4c0b74dc8667096d4f9a7148d91c",
+    "titanlab/temgym/solve_submission.py": "b820b2e65cc50b9f85e2ee3e642eb051c445e8ba713cc792bce98e52df2ba71e"
+  },
+  "method": "v6",
+  "solver": "a3b7995d0dac187745a1b9bf32297287f171304a",
+  "status": "private-review-only"
+}

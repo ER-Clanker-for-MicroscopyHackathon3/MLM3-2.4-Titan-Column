@@ -1,0 +1,15 @@
+.venv/
+external/
+__pycache__/
+.pytest_cache/
+.cache/
+*.pyc
+*.npz
+*.npy
+*.pkl
+*.log
+*.env
+*.json
+!MANIFEST.json
+results/
+*.tmp.*
