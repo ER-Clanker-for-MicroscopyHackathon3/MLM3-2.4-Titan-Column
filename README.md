@@ -29,7 +29,11 @@ index. It builds TemGymCore from revision `5023216`. On Linux x86-64 it
 installs the CUDA 12 extra for JAX. A compatible NVIDIA GPU and driver are
 recommended. JAX can also run on CPU, but we have not established that a
 complete CPU fit will finish within the time limit. Check the device with
-`python -c "import jax; print(jax.devices())"`.
+`python -c "import jax; print(jax.devices())"`. On a host without a usable
+NVIDIA GPU, JAX may print a CUDA initialization error to stderr and then
+continue on CPU. If the device check exits successfully and lists a
+`CpuDevice`, the CPU backend is working. For a deliberate CPU-only check
+in Bash, set `export JAX_PLATFORMS=cpu` in that shell.
 
 The organizers start the HTTP server in a separate process. With the
 matching server running, their command for a practice example is
@@ -122,7 +126,7 @@ python -m mlm3.column_oracle.score L3_3.json
 ## Contributors and licence
 
 - **Alexander Clausen** (Ernst Ruska-Centre, Forschungszentrum Jülich GmbH) — independent mathematical and code review, machine
-  learning experiments and TemGymCore performance work. His separate
+  learning experiments and TemGymCore performance work. The separate
   optimization branch is outside the pinned dependency.
 - **David Landers** — differentiable Titan optics, staged inversion,
   simulation studies and the HTTP interface.
