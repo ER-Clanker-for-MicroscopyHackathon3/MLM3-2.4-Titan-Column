@@ -2,7 +2,7 @@
 
 **ER-Clanker · Microscopy Hackathon 3 · Challenge 2.4 · L1, L2 and L3**
 
-**[Inside a virtual Titan](video/ER-Clanker_MLM3_2.4_Titan-Column.mp4)** · [Download MP4](https://raw.githubusercontent.com/ER-Clanker-for-MicroscopyHackathon3/MLM3-2.4-Titan-Column/main/video/ER-Clanker_MLM3_2.4_Titan-Column.mp4) · 2:00 · 1080p · English narration (Kokoro)
+**[Inside a virtual Titan](video/ER-Clanker_MLM3_2.4_Titan-Column.mp4)** · [Download MP4](https://raw.githubusercontent.com/ER-Clanker-for-MicroscopyHackathon3/MLM3-2.4-Titan-Column/main/video/ER-Clanker_MLM3_2.4_Titan-Column.mp4) · [English subtitles](video/ER-Clanker_MLM3_2.4_Titan-Column.srt) · 2:00 · 1080p · English narration (Kokoro)
 
 The video shows how a second projection resolves an ambiguous focus and
 how we fit the column across multiple images. The scores shown are from
@@ -61,13 +61,36 @@ The solver reserves time inside the 5,400-second server limit by using a
 4,800-second internal budget. An accelerator operation can outlast that
 budget. The server's charge is authoritative if a reply is lost.
 
+## Tested hardware and operating systems
+
+**For a timed run, use Linux and a recent NVIDIA GPU.** We recommend
+a GH200 or comparable accelerator. The RTX 3090 is the lowest GPU on
+which we timed a complete L3 fit, not a guaranteed minimum. On that
+machine the fit had just 79 seconds to spare before the solver's
+4,800-second cutoff. Verify that JAX lists a CUDA device **before**
+contacting the server.
+
+| Environment | What we verified with TemGymCore `5023216` |
+|---|---|
+| GeForce RTX 3090 | L3 completed in 4,721 s on the solver clock, with 52 estimates and 88 images. |
+| GeForce RTX 3090 Ti, Ubuntu 22.04 on WSL2, Windows 11 host | L1, L2 and L3 completed in 1,904 / 3,136 / 4,168 s on the solver clock. The GPU runs were in Linux, not native Windows. |
+| NVIDIA GH200, 144 GB, Linux Arm64 | 64 tests passed, including the numerical gradient check. The test environment also installed `jax[cuda13]==0.10.2`; the CUDA 12 rule in requirements.txt applies only to Linux x86-64. |
+| Linux x86-64 CPU | Setup, schedules and HTTP interface checks passed. No complete CPU-only fit has been timed within the challenge limit. |
+
+These are unscored practice timings with the same solver and HTTP
+adapter as this release, not guarantees for other instruments. The
+test suite alone does not run a full inversion. JAX falling back to
+CPU changes the compute device; the solver keeping a nominal JSON
+instead of a fit is a separate failure mode. If an accelerator is
+expected but only a CPU is listed, fix the JAX installation first.
+
 ## Measurements and interpretation
 
 | Level | What is estimated | Quantities | Images | Weighted acquisitions |
 |---|---|---:|---:|---:|
 | [L1](https://github.com/christophys/MLM3_Challenges/tree/main/titan_column_L1) | Projection optics | 18 | 36 | 13.528 |
 | [L2](https://github.com/christophys/MLM3_Challenges/tree/main/titan_column_L2) | Also objective and condenser optics | 33 | 60 | 25.960 |
-| [L3](https://github.com/christophys/MLM3_Challenges/tree/main/titan_column_L3) | Full column and lens memory | 52 | 88 | 45.299 |
+| [L3](https://github.com/christophys/MLM3_Challenges/tree/main/titan_column_L3) | Full column and magnetic hysteresis | 52 | 88 | 45.299 |
 
 These are planned counts before dark-frame retries. The charge depends on
 exposure and detector binning. The L3 schedule uses about **1.51% of the
@@ -88,7 +111,7 @@ charge. Raw frame counts appear in the terminal summary.
    is `well`, from 0.10 to below 0.50 is `coarse`, otherwise `not`.
 
 **Limitations.** L3 approaches the same excitation from opposing directions
-to probe magnetic memory. We use the public simulator's positive hysteresis
+to probe magnetic hysteresis. We use the public simulator's positive hysteresis
 bounds of 0.0005–0.005 and add a quadratic penalty centred at 0.00275.
 The fine fit assumes a relative log-current error scale of 150 parts per
 million. Neither assumption is an instrument calibration. Field centres
