@@ -31,7 +31,7 @@ python check_setup.py
 ```
 
 The install step requires Git and access to GitHub and the Python package
-index. It builds TemGymCore from revision `5023216`. On Linux x86-64 it
+index. It builds TemGymCore from revision [`2accb0b`](https://github.com/TemGym/TemGymCore/tree/2accb0b2781cf3aa2da66f65027175d3dd5ff797). On Linux x86-64 it
 installs the CUDA 12 extra for JAX. A compatible NVIDIA GPU and driver are
 recommended. JAX can also run on CPU, but we have not established that a
 complete CPU fit will finish within the time limit. Check the device with
@@ -65,20 +65,26 @@ budget. The server's charge is authoritative if a reply is lost.
 
 **For a timed run, use Linux and a recent NVIDIA GPU.** We recommend
 a GH200 or comparable accelerator. The RTX 3090 is the lowest GPU on
-which we timed a complete L3 fit, not a guaranteed minimum. On that
-machine the fit had just 79 seconds to spare before the solver's
-4,800-second cutoff. Verify that JAX lists a CUDA device **before**
-contacting the server.
+which we timed a complete L3 fit. Verify that JAX lists a CUDA device
+**before** contacting the server.
 
-| Environment | What we verified with TemGymCore `5023216` |
+On a shared RTX 3090 with 24 GB of VRAM, we ran the same L3 practice
+case twice, each time with an empty JAX cache. With the [GPU ray-map
+optimization](https://github.com/TemGym/TemGymCore/pull/28) pinned here
+(`2accb0b`), the solver took 3,416 s, leaving 1,384 s before its cutoff.
+With the earlier `5023216` it took 4,721 s. Both runs used 88 images
+and returned the same 52 labels. Relative differences in estimates and
+uncertainty widths were below 3 × 10⁻¹¹. This single unscored comparison
+does not establish a minimum GPU specification or a CPU speedup.
+
+| Environment | Earlier checks with TemGymCore `5023216` |
 |---|---|
-| GeForce RTX 3090, 24 GB VRAM | L3 completed in 4,721 s on the solver clock, with 52 estimates and 88 images. |
 | GeForce RTX 3090 Ti, 24 GB VRAM, Ubuntu 22.04 on WSL2, Windows 11 host | L1, L2 and L3 completed in 1,904 / 3,136 / 4,168 s on the solver clock. The GPU runs were in Linux, not native Windows. |
 | NVIDIA GH200, 144 GB, Linux Arm64 | 64 tests passed, including the numerical gradient check. The test environment also installed `jax[cuda13]==0.10.2`; the CUDA 12 rule in requirements.txt applies only to Linux x86-64. |
 | Linux x86-64 CPU | Setup, schedules and HTTP interface checks passed. No complete CPU-only fit has been timed within the challenge limit. |
 
-These are unscored practice timings with the same solver and HTTP
-adapter as this release, not guarantees for other instruments. The
+The timings used the same solver and HTTP adapter as this release.
+The tests on different GPUs had different cache conditions. The
 test suite alone does not run a full inversion. JAX falling back to
 CPU changes the compute device; the solver keeping a nominal JSON
 instead of a fit is a separate failure mode. If an accelerator is
@@ -155,8 +161,7 @@ python -m mlm3.column_oracle.score L3_3.json
 ## Contributors and licence
 
 - **Alexander Clausen** (Ernst Ruska-Centre, Forschungszentrum Jülich GmbH) — independent mathematical and code review, machine
-  learning experiments and TemGymCore performance work. The separate
-  optimization branch is outside the pinned dependency.
+  learning experiments and TemGymCore performance work.
 - **David Landers** — differentiable Titan optics, staged inversion,
   simulation studies and the HTTP interface.
 - **Benjamin Zingsem** (Ernst Ruska Centre, Forschungszentrum Jülich) — project coordination, scientific direction,
