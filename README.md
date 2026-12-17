@@ -2,6 +2,12 @@
 
 **ER-Clanker · Microscopy Hackathon 3 · Challenge 2.4 · L1, L2 and L3**
 
+**[Inside a virtual Titan](video/ER-Clanker_MLM3_2.4_Titan-Column.mp4)** · [Download MP4](https://raw.githubusercontent.com/ER-Clanker-for-MicroscopyHackathon3/MLM3-2.4-Titan-Column/main/video/ER-Clanker_MLM3_2.4_Titan-Column.mp4) · 2:00 · 1080p · English narration (Kokoro)
+
+The video shows how a second projection resolves an ambiguous focus and
+how we fit the column across multiple images. The scores shown are from
+local development simulations, not the organizers’ evaluation.
+
 A strong, narrow magnetic field and a weaker, broader field can focus a beam
 onto nearly the same spot. We change which lenses are active, steer the beam
 and compare how the camera responds. The same [entry point](solve.py)

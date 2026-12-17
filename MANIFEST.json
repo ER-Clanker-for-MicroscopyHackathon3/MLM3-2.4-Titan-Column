@@ -6,12 +6,15 @@
     "L3"
   ],
   "license": "GPL-3.0-only",
+  "media": {
+    "video/ER-Clanker_MLM3_2.4_Titan-Column.mp4": "cb327180455c7ed3e44d7ffd1de5f5f017c854ff7dd8d11d2e90788413b00402"
+  },
   "files": {
     ".gitattributes": "d60f352d0db1404c70afb4bb8b2ca3fd1c610572aa40720e8a0b7baa7885418c",
     ".gitignore": "e8c7e3d83d17e2180f253453a9cba57b4036d56d360e0288cc4e41a004c4a3e2",
     "LICENSE": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
     "NOTICE": "2ae601a4ea8687355e404c6dfdab42a3990816e825ad283e90e5061887781df7",
-    "README.md": "4a6ce27e1c39ed04e43cf4d9db86bcf9ee8d69f96ea53fabdaeeb0d5cc61ecd6",
+    "README.md": "742936132d26c25f558c6ff4f5623c1ab70971e7b51ba794f654b7507647c28f",
     "check_setup.py": "bf859153e7261a256b3809205382c110e5cd6532046bb979cd4d6f0a4d9e09ce",
     "checks/http_budget_smoke.py": "3b2a3b645aa2592c9bf1e31877112deaa835810d3495d00ba420b3923f517af7",
     "requirements.txt": "cf49cc41a02dba5c16ae6cdf9f142702c74185bed83c83c57e4d4d272bc543c8",
