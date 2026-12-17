@@ -20,7 +20,7 @@ AutoScript wheels, vendor screenshots or instrument control software.
 
 TemGymCore provides the differentiable electron optics and image model.
 GNU General Public License, version 3
-https://github.com/TemGym/TemGymCore/tree/502321681a6db1830f3a1b3b05245cf4c4fdf501
+https://github.com/TemGym/TemGymCore/tree/2accb0b2781cf3aa2da66f65027175d3dd5ff797
 
 JAX supplies automatic differentiation and numerical compilation.
 https://github.com/jax-ml/jax
