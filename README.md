@@ -72,8 +72,8 @@ contacting the server.
 
 | Environment | What we verified with TemGymCore `5023216` |
 |---|---|
-| GeForce RTX 3090 | L3 completed in 4,721 s on the solver clock, with 52 estimates and 88 images. |
-| GeForce RTX 3090 Ti, Ubuntu 22.04 on WSL2, Windows 11 host | L1, L2 and L3 completed in 1,904 / 3,136 / 4,168 s on the solver clock. The GPU runs were in Linux, not native Windows. |
+| GeForce RTX 3090, 24 GB VRAM | L3 completed in 4,721 s on the solver clock, with 52 estimates and 88 images. |
+| GeForce RTX 3090 Ti, 24 GB VRAM, Ubuntu 22.04 on WSL2, Windows 11 host | L1, L2 and L3 completed in 1,904 / 3,136 / 4,168 s on the solver clock. The GPU runs were in Linux, not native Windows. |
 | NVIDIA GH200, 144 GB, Linux Arm64 | 64 tests passed, including the numerical gradient check. The test environment also installed `jax[cuda13]==0.10.2`; the CUDA 12 rule in requirements.txt applies only to Linux x86-64. |
 | Linux x86-64 CPU | Setup, schedules and HTTP interface checks passed. No complete CPU-only fit has been timed within the challenge limit. |
 
