@@ -1,89 +1,136 @@
-# MLM3 · 2.4 | Recovering a Titan column from camera images
+# Recovering a Titan column from camera images
 
-**v6 · private review candidate for L1, L2 and L3.** Not authorized for release.
-No training, accounts, previous observations or model downloads are required.
-See [challenge instructions](https://github.com/christophys/MLM3_Challenges/tree/main/titan_column_L3)
-and [credits and outstanding rights](NOTICE). The same command handles each level.
+**ER-Clanker · Microscopy Hackathon 3 · Challenge 2.4 · L1, L2 and L3**
 
-## Linux setup
+A strong, narrow magnetic field and a weaker, broader field can focus a beam
+onto nearly the same spot. We change which lenses are active, steer the beam
+and compare how the camera responds. The same [entry point](solve.py)
+fits all three levels with our v6 optical solver using [TemGymCore](https://github.com/TemGym/TemGymCore)
+and [JAX](https://github.com/jax-ml/jax). No network weights, training data,
+stored observations or runtime downloads are needed.
 
-Run from the extracted project root in Bash with Git and CPython 3.12.16.
-This setup tests the interface on CPU. For practical fits use a compatible
-CUDA 12 GPU; the CPU tests do not establish that a full fit meets the time limit.
+## Run as the organizers do
 
-```bash
-set -eu
-python3.12 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements-http-cpu.txt
-git clone https://github.com/TemGym/TemGymCore.git external/TemGymCore
-git -C external/TemGymCore checkout --detach 502321681a6db1830f3a1b3b05245cf4c4fdf501
-git clone https://github.com/ben-mengz/EDMORE.git external/EDMORE
-git -C external/EDMORE checkout --detach aaf8d5f9cf0cb6f18fd68546ea89dbd1fcdcf0ae
+Follow the [official environment and interface](https://github.com/christophys/MLM3_Challenges/tree/main/titan_column_L3#submission-and-scoring).
+Start in this repository's root in a fresh **Python 3.12** environment.
+The organizers provide the evaluation-day versions of EDMORE and
+MLM3_Challenges with their dependencies, including the importable
+`tem_twin3.column_oracle` client. Install this entry's additional packages
+**before** going offline.
+
+```sh
+python -m pip install -r requirements.txt
 python -m pip check
+python check_setup.py
 ```
 
-In each new shell, from that same directory:
+The install step requires Git and access to GitHub and the Python package
+index. It builds TemGymCore from revision `5023216`. On Linux x86-64 it
+installs the CUDA 12 extra for JAX. A compatible NVIDIA GPU and driver are
+recommended. JAX can also run on CPU, but we have not established that a
+complete CPU fit will finish within the time limit. Check the device with
+`python -c "import jax; print(jax.devices())"`.
 
-```bash
-source .venv/bin/activate
-export PYTHONPATH="$PWD:$PWD/external/EDMORE/vendor/talos-twin:$PWD/external/TemGymCore/src"
-export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMBA_NUM_THREADS=2
-export JAX_COMPILATION_CACHE_DIR="$PWD/.cache/jax" XLA_PYTHON_CLIENT_PREALLOCATE=false
-JAX_PLATFORMS=cpu python -B check_setup.py
-JAX_PLATFORMS=cpu python -B -m pytest -q -p no:cacheprovider tests -k 'not split_ad_gradient'
+The organizers start the HTTP server in a separate process. With the
+matching server running, their command for a practice example is
+
+```sh
+python solve.py --level L3 --seed 3 --url http://127.0.0.1:8790 --out L3_3.json --team "ER-Clanker"
 ```
 
-The setup check verifies file hashes and all three schedules. Tests use
-fabricated HTTP observations and a stub optimizer. The excluded gradient
-test runs an additional local nominal simulation. No score is computed.
+Substitute the assigned level, seed, endpoint, output path and team. Use a
+fresh output path for each run. The server selects the instrument.
+The submission uses the public column client over HTTP. It does not choose
+per-image seeds. Do not retry a charged session.
 
-## Run on a GPU
+**Check the final status on stdout.** A completed fit prints `"status": "ok"`.
+Before the first exposure the program writes a nominal fallback, then
+updates its acquisition charge. If the fit cannot be accepted, the file
+may contain that fallback even when the process exits with code zero.
+The solver reserves time inside the 5,400-second server limit by using a
+4,800-second internal budget. An accelerator operation can outlast that
+budget. The server's charge is authoritative if a reply is lost.
 
-Install the extra once and set the variables in the same shell. Select only
-one GPU per process. Use a fresh output filename for each authorized run.
+## Measurements and interpretation
 
-```bash
-python -m pip install 'jax[cuda12]==0.10.2'
-python -m pip check
-export CUDA_VISIBLE_DEVICES=0 JAX_PLATFORMS=cuda
-python solve.py --level L2 --seed 3 --url http://127.0.0.1:8790 --out L2_3.json --team "test"
+| Level | What is estimated | Quantities | Images | Weighted acquisitions |
+|---|---|---:|---:|---:|
+| [L1](https://github.com/christophys/MLM3_Challenges/tree/main/titan_column_L1) | Projection optics | 18 | 36 | 13.528 |
+| [L2](https://github.com/christophys/MLM3_Challenges/tree/main/titan_column_L2) | Also objective and condenser optics | 33 | 60 | 25.960 |
+| [L3](https://github.com/christophys/MLM3_Challenges/tree/main/titan_column_L3) | Full column and lens memory | 52 | 88 | 45.299 |
+
+These are planned counts before dark-frame retries. The charge depends on
+exposure and detector binning. The L3 schedule uses about **1.51% of the
+3,000-unit acquisition budget**. This percentage measures cost. The challenge
+scores the estimates separately, weighting accuracy by 60% and uncertainty
+intervals by 40%. The JSON `acquisitions` field reports the actual weighted
+charge. Raw frame counts appear in the terminal summary.
+
+1. Beam motion and spread constrain focusing. A grid and diffraction spots
+   give length and angle references. At L2 and L3 we switch off condenser
+   lens C3 to isolate the projection optics, then fit C3 separately.
+2. We screen starting points with beam moments. Differentiable ray maps
+   predict images and beam current. We refine lens groups and compare
+   restarts on the same 64 × 64 pixel regions, relative log current and
+   prior penalties. At L3 the upper-column fit is held fixed downstream.
+3. Each JSON estimate contains a value and a one-standard-deviation width.
+   The width divided by its prior scale determines the label. Below 0.10
+   is `well`, from 0.10 to below 0.50 is `coarse`, otherwise `not`.
+
+**Limitations.** L3 approaches the same excitation from opposing directions
+to probe magnetic memory. We use the public simulator's positive hysteresis
+bounds of 0.0005–0.005 and add a quadratic penalty centred at 0.00275.
+The fine fit assumes a relative log-current error scale of 150 parts per
+million. Neither assumption is an instrument calibration. Field centres
+can differ from mechanical positions. Local sensitivities miss competing
+solutions and upstream uncertainty, so some intervals can be too narrow.
+Real instruments would require independent checks of current noise,
+drift and predictions at new settings.
+
+## Reproduce the checks
+
+Outside the judging environment, follow the [organizers' setup](https://github.com/christophys/MLM3_Challenges/tree/main/titan_column_L3#setting-up)
+first. For a local practice run on Linux, put the two upstream checkouts
+beside this repository. In each shell with the environment active, set
+
+```sh
+export EDMORE="$PWD/../EDMORE"
+export PYTHONPATH="$PWD/../MLM3_Challenges:$EDMORE/vendor/talos-twin:$EDMORE/vendor/emtwin"
 ```
 
-The example assumes an authorized practice server for L2, seed 3. Replace
-the level, seed, URL, path and team with the values supplied for the run.
-Use only the organizer's public ColumnClient calls. Never use `--local`
-for judging. The seed identifies the output; HTTP exposures are not seeded
-by the solver. Do not retry a charged session. Do not use the internal
-benchmark module or any external observation cache as a submission runner.
+Run the install and setup commands above. The setup check verifies file
+hashes and all three schedules without starting a server. The full test
+suite includes a computationally expensive numerical derivative test on
+a simulated nominal column. The optional budget check starts local servers
+and deliberately tests fallback handling with two images per level.
 
-## What is measured
+```sh
+python -m pytest -q -rs tests
+python checks/http_budget_smoke.py --practice-budget-test
+```
 
-| Level | Estimated quantities | Requested images | Forecast weighted cost |
-|---|---:|---:|---:|
-| L1 · projection | 18 | 36 | 13.528 |
-| L2 · projection and objective group | 33 | 60 | 25.960 |
-| L3 · full column and lens memory | 52 | 88 | 45.299 |
+For a complete local practice run, start this server in one shell, then
+run the example `solve.py` command in another. Score only practice outputs
+with the official tool after checking the final status.
 
-These are before any dark-frame retries. The cost in the JSON is the
-actual weighted usage, not the image count. Optional benchmark holdouts
-are off. Both solver variants use differentiable TemGymCore ray maps,
-screen initial settings with beam moments, then refine selected groups
-and a joint fit against 64 × 64 crops and relative log current. At L3 the
-upstream fit is held fixed downstream. Version 5 starts C3 and projection
-together; version 6 decouples them at L2/L3 and changes restart selection.
+```sh
+python -m tem_twin3.column_oracle.server --level L3 --seed 3 --budget 3000 --time-limit 5400
+# In the client shell after solve.py has finished
+python -m mlm3.column_oracle.score L3_3.json
+```
 
-Check stdout for `"status": "ok"`. Exit code zero alone does not mean a fit
-completed. The solver atomically records a nominal fallback before the first
-exposure. A server discrepancy, loss of pixel support, unusable uncertainty
-or late result should retain that fallback. Use an external process timeout
-inside 5,400 seconds: an accelerator kernel cannot always be interrupted.
-The best known usage may be incomplete after a lost connection.
+## Contributors and licence
 
-Estimated positions locate model fields, not mechanical surfaces. Labels
-use physical one-sigma width divided by prior width: below 0.10 well,
-below 0.50 coarse, otherwise not. Local uncertainty estimates can miss
-coupled errors in C3 width and gain. This is not hardware calibration.
+- **Alexander Clausen** (Ernst Ruska-Centre, Forschungszentrum Jülich GmbH) — independent mathematical and code review, machine
+  learning experiments and TemGymCore performance work. His separate
+  optimization branch is outside the pinned dependency.
+- **David Landers** — differentiable Titan optics, staged inversion,
+  simulation studies and the HTTP interface.
+- **Benjamin Zingsem** (Ernst Ruska Centre, Forschungszentrum Jülich) — project coordination, scientific direction,
+  experimental design and evaluation of the physical and ML approaches.
 
-Frozen solver revision: `a3b7995d0dac187745a1b9bf32297287f171304a`. Interface revision: `c6630de27c64184a44e5893f9503deef9a3612c1`.
-The manifest is an integrity check, not an external signature.
+We thank the team members who reviewed the scientific interpretation and
+presentation. OpenAI Codex and Anthropic Claude Code assisted with software,
+experiments, review and documentation. The challenge was developed by
+Christoph Koch, Manish Kumar and Meng Zhao. See [NOTICE](NOTICE) for the
+upstream projects and [LICENSE](LICENSE) for GPL-3.0-only terms.

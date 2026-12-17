@@ -1,0 +1,15 @@
+# The organizers supply EDMORE and MLM3_Challenges with their dependencies.
+# pip installs this file before the offline runs. Git is needed at install time.
+temgym-core @ git+https://github.com/TemGym/TemGymCore.git@502321681a6db1830f3a1b3b05245cf4c4fdf501
+jax==0.10.2
+jaxlib==0.10.2
+# Install the CUDA 12 plugin on Linux x86-64. JAX chooses the device at runtime.
+jax[cuda12]==0.10.2 ; sys_platform == "linux" and platform_machine == "x86_64"
+interpax==0.3.15
+jax-dataclasses==1.6.3
+equinox==0.13.8
+jaxtyping==0.3.11
+lineax==0.1.1
+ml-dtypes==0.7.0
+opt-einsum==3.4.0
+wadler-lindig==0.1.8
