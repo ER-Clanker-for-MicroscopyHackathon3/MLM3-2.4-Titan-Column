@@ -1,0 +1,139 @@
+1
+00:00:00,450 --> 00:00:04,314
+Can we reconstruct an electron
+microscope from its images?
+
+2
+00:00:04,820 --> 00:00:09,318
+Lens fields predict the spot. But
+can one spot tell us the fields?
+
+3
+00:00:10,230 --> 00:00:13,838
+Shift the diffraction lens
+upstream. The spot shrinks.
+
+4
+00:00:14,280 --> 00:00:17,376
+Increase the field instead,
+and the spot grows.
+
+5
+00:00:18,160 --> 00:00:22,131
+Combine both changes, and we're
+back to the original radius.
+
+6
+00:00:23,180 --> 00:00:25,360
+Now change the projection settings.
+
+7
+00:00:25,400 --> 00:00:28,708
+The same two adjustments
+produce a much larger spot.
+
+8
+00:00:29,200 --> 00:00:32,850
+Level one starts with eighteen
+unknowns below the specimen.
+
+9
+00:00:33,080 --> 00:00:36,704
+Level two adds the objective
+and condenser optics.
+
+10
+00:00:37,020 --> 00:00:40,860
+Level three includes magnetic
+hysteresis. Fifty-two unknowns.
+
+11
+00:00:41,230 --> 00:00:45,155
+We steer the beam and track the
+spot to calibrate the deflectors.
+
+12
+00:00:46,760 --> 00:00:52,416
+A calibration grid on gold gives us distances
+in the image and angles in diffraction.
+
+13
+00:00:53,180 --> 00:00:56,481
+We fit the illumination
+down to the C2 aperture.
+
+14
+00:00:57,080 --> 00:01:02,112
+With C3 off, we vary each projection
+lens and watch the beam refocus.
+
+15
+00:01:03,120 --> 00:01:06,840
+Changing C3 moves the
+crossover above the specimen.
+
+16
+00:01:07,060 --> 00:01:10,327
+Steering the beam probes the
+fields near the specimen.
+
+17
+00:01:11,120 --> 00:01:13,460
+Now we fit the optics together.
+
+18
+00:01:13,500 --> 00:01:16,728
+Two shared gains reduce the
+error in all three views.
+
+19
+00:01:18,140 --> 00:01:21,740
+Linear optics misses the distortion
+at the edge of the grid.
+
+20
+00:01:21,780 --> 00:01:24,884
+Our solver uses cubic
+ray maps to capture it.
+
+21
+00:01:26,150 --> 00:01:28,390
+Watch the second projector lens.
+
+22
+00:01:28,430 --> 00:01:32,700
+As we adjust its gain, the prediction
+approaches the observation.
+
+23
+00:01:32,740 --> 00:01:35,680
+The colors reveal where
+the model still disagrees.
+
+24
+00:01:36,180 --> 00:01:41,960
+To measure magnetic hysteresis, we approach
+the same excitation from opposite directions.
+
+25
+00:01:42,000 --> 00:01:45,399
+Look at the difference around
+the rim of the diffraction disk.
+
+26
+00:01:46,260 --> 00:01:48,620
+On twenty simulated columns per level,
+
+27
+00:01:48,660 --> 00:01:51,950
+our scores averaged about
+zero point nine four.
+
+28
+00:01:51,990 --> 00:01:55,415
+We used eighty-eight images
+for the full column fit.
+
+29
+00:01:56,120 --> 00:01:58,731
+The next test is a real microscope.
