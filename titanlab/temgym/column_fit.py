@@ -145,6 +145,9 @@ ZERO_POST_C2 = {k: 0.0 for k in TG.ALL_LENSES[2:]}
 #           the same counts (step grid and field coefficients only), so the reservations are the same
 #   boxcache  the prior-box step budgets (the largest exact budget over a fixed Sobol sample of the box, at each
 #           evaluator's first call per section) of settings seen by an earlier evaluator are reused (_BOX_BUDGETS)
+#   valchunks the lower value maps in VALUE_CHUNKS_LO chunks of steps (TemGymCore em_multi_ray_map value_chunks:
+#           chief rays, then the chunks' maps side by side, then their composition) instead of one serial scan;
+#           equal up to rounding (within 5e-15 relative)
 #   upgate  the upper Jacobian calls start the source -> C2 map's derivative once the specimen map's chief ray is
 #           known (optics.upper_column_ray_map(gate_aperture=True)): it no longer delays that serial chain; same values
 #   packget the evaluators' result reads as one transfer: their device arrays concatenated into one float64 vector
@@ -227,6 +230,7 @@ _JIT_OPTS = ({"xla_gpu_command_buffer_scheduling_mode": "CONCURRENT"} if "concur
     {"xla_gpu_enable_command_buffer": _CB_DEFAULT + ",WHILE", "xla_disable_hlo_passes": "fusion-dynamic-memcpy-rewriter"} if "loops" in FAST else {}
 ) or None
 CHUNKS_UP = os.environ.get("TITAN_CHUNKS_UP")
+VALUE_CHUNKS_LO = 8  # TITAN_FAST=valchunks (saved Titan L3 calls: 8 fastest of 4, 6, 8, 12, 16, 32)
 CHUNKS_LO = os.environ.get("TITAN_CHUNKS_LO")
 
 
@@ -1687,6 +1691,8 @@ def _make_evaluators(packed: dict, *, level: str, ap_spec: int, s_spec: int, ap_
             # recovers the order-3 coefficients exactly; 22 keeps the degree-3 recovery's condition number
             # at 113 (28: 40, 20: 374). Upper and blank stages are latency-bound and keep the default.
             kw.append(("n_dirs", 22))
+        if not chunked and "valchunks" in FAST:
+            kw.append(("value_chunks", VALUE_CHUNKS_LO))  # value maps (and unchunked fallbacks, whose derivatives keep the one scan)
         if chunked and "lcontract" in FAST:
             kw.append(("contract_lens", True))  # with the probes' calls too, so their activity counts match
         if chunked and "chiefup" in FAST:
