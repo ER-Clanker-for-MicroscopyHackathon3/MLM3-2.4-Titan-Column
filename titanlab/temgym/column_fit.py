@@ -145,6 +145,8 @@ ZERO_POST_C2 = {k: 0.0 for k in TG.ALL_LENSES[2:]}
 #           the same counts (step grid and field coefficients only), so the reservations are the same
 #   boxcache  the prior-box step budgets (the largest exact budget over a fixed Sobol sample of the box, at each
 #           evaluator's first call per section) of settings seen by an earlier evaluator are reused (_BOX_BUDGETS)
+#   upgate  the upper Jacobian calls start the source -> C2 map's derivative once the specimen map's chief ray is
+#           known (optics.upper_column_ray_map(gate_aperture=True)): it no longer delays that serial chain; same values
 #   packget the evaluators' result reads as one transfer: their device arrays concatenated into one float64 vector
 #           on the device and split on the host (exact: float64, float32, bool and <= 32-bit integers only)
 #   packxs  the pixel shot scans read their 15 per-shot inputs from one packed float64 row per shot: one slice
@@ -1548,6 +1550,8 @@ def _make_evaluators(packed: dict, *, level: str, ap_spec: int, s_spec: int, ap_
                 map_kw.append(("chief_order_up", "kernel"))
                 if RAGGED and "ragflat" in FAST:
                     map_kw.append(("tangent_layout", "flat"))
+            if "upgate" in FAST:
+                kw.append(("gate_aperture", True))
         return tuple(kw) + ((("map_kw", tuple(map_kw)),) if map_kw else ()) + ((("specimen_kw", tuple(sp_kw)),) if sp_kw else ())
 
     RAGGED = "ragged" in FAST and "host" in FAST  # probes are settled by the host-path evaluators only
