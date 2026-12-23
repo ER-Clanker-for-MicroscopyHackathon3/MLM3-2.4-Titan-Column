@@ -31,7 +31,7 @@ python check_setup.py
 ```
 
 The install step requires Git and access to GitHub and the Python package
-index. It builds TemGymCore from revision [`2accb0b`](https://github.com/TemGym/TemGymCore/tree/2accb0b2781cf3aa2da66f65027175d3dd5ff797). On Linux x86-64 it
+index. It builds TemGymCore from revision [`702b520`](https://github.com/sk1p/TemGymCore/tree/702b52031e3542335a8084fa81b4584de5714b1c) (branch `titan_gpu_opt` of a fork). On Linux x86-64 it
 installs the CUDA 12 extra for JAX. A compatible NVIDIA GPU and driver are
 recommended. JAX can also run on CPU, but we have not established that a
 complete CPU fit will finish within the time limit. Check the device with

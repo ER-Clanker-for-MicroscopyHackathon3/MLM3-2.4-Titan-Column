@@ -10,7 +10,7 @@ wrappers around :mod:`temgym_core.axial_map`.
 """
 from __future__ import annotations
 
-from functools import lru_cache
+from functools import lru_cache, partial
 import os
 
 os.environ.setdefault("XLA_PYTHON_CLIENT_PREALLOCATE", "false")
@@ -23,6 +23,7 @@ from temgym_core.axial_map import (
     aperture_pupil_and_specimen_map,
     deflector_fields_T,
     em_multi_ray_map,
+    em_step_budget,
     eta_per_tesla_metre,
     fast_gaussian_splat,
     first_degree_indices,
@@ -426,6 +427,38 @@ def column_section_maps(
     return upper_map, lower_map
 
 
+# TITAN_FAST=upgate: the derivative of the source -> C2 map (its coefficient tangents and its tangent kernel, heavy GPU
+# grids that depend on the parameters only) starts once the chief ray of the source -> specimen map is known. A CUDA
+# graph launches every kernel whose inputs are ready, and the GPU hands out thread blocks in launch order without
+# priorities, so these grids used to take the SMs ahead of the light, serial chain they do not feed (section-1
+# chief, scan and composition, t0_chief, section-2 chief). Titan L3 upper Jacobian call (30 tangents), interleaved:
+# 16.80 -> 16.28 ms; values bitwise equal. Not with an activity callback in ``tangent_chunks`` (the solver's
+# probes): the gate's zero-tangent evaluation would report its counts too.
+UPPER_GATE = "upgate" in {f for f in os.environ.get("TITAN_FAST", "").split(",") if f}
+
+
+def _gated_derivative(fn, gate_of):
+    """``fn``, whose derivative starts only once ``gate_of(fn(*args))`` is known.
+
+    The gate comes from ``jax.jvp`` with zero tangents, whose tangent part is discarded (dead code) and whose primal
+    part is the derivative's own primal path, so that XLA merges the two (a plain evaluation of ``fn`` takes another
+    path, its own scan, and would run twice). The tangents then carry ``0 * sum(gate)``: a data dependency, which a
+    CUDA graph keeps (an optimization barrier becomes control dependencies, which a CONCURRENT command buffer does
+    not), exact for a finite gate; a non-finite gate makes the result non-finite anyway."""
+
+    @jax.custom_jvp
+    def gated(*args):
+        return fn(*args)
+
+    @gated.defjvp
+    def gated_jvp(primals, tangents):
+        gate = gate_of(jax.jvp(fn, primals, tuple(jnp.zeros_like(p) for p in primals))[0])
+        z = 0.0 * jnp.sum(gate)
+        return jax.jvp(fn, primals, tuple(t + z.astype(t.dtype) for t in tangents))
+
+    return gated
+
+
 def upper_column_ray_map(
     u_prior,
     lens_exc_9,
@@ -440,8 +473,20 @@ def upper_column_ray_map(
     source_half_angle: float = 2e-3,
     order_upper: int = 3,
     steps_per_piece: int = 8,
+    n_steps_aperture: int | None = None,
+    n_steps_specimen: int | None = None,
+    map_kw: dict | None = None,
+    specimen_kw: dict | None = None,
+    gate_aperture: bool | None = None,
 ):
-    """Titan source -> C2 aperture -> specimen (z=0.9 m) maps supporting dynamic HT, C2 radius/shift, and L4."""
+    """Titan source -> C2 aperture -> specimen (z=0.9 m) maps supporting dynamic HT, C2 radius/shift, and L4.
+
+    ``n_steps_aperture`` / ``n_steps_specimen`` are passed as ``n_steps`` to the two
+    :func:`em_multi_ray_map` calls, ``map_kw`` to both and ``specimen_kw`` to the source -> specimen one.
+    ``gate_aperture``: the source -> C2 map's derivative starts once the specimen map's chief ray is known
+    (:data:`UPPER_GATE`, its default); the same values.
+    """
+    map_kw, specimen_kw = dict(map_kw or {}), dict(specimen_kw or {})
     lz, lhw, lgain, lhyst, dz, dgain, drot, c2_z, gun_z_m, _ = unpack_full_column_ex(u_prior, level)
     signs = jnp.zeros(9, dtype=jnp.float64) if lens_signs_9 is None else jnp.asarray(lens_signs_9, dtype=jnp.float64)
     lpeak = jnp.asarray(NOMINAL_LENS_PEAK_T) * jnp.asarray(lens_exc_9, dtype=jnp.float64) * lgain * (1.0 + signs * lhyst)
@@ -452,32 +497,40 @@ def upper_column_ray_map(
     e_steps = scaled_e_steps(v_j, gun_z_m)
 
     ap_scales = jnp.array([source_half_width, source_half_width, 1e-4, 1e-4], dtype=jnp.float64)
-    c_ap = em_multi_ray_map(
-        gun_z_m,
-        c2_z,
-        lz[:5],
-        lhw[:5],
-        lpeak[:5],
-        dz[:3],
-        dbxy[:3],
-        jnp.zeros((1, 4), dtype=jnp.float64),
-        e_steps=e_steps,
-        phi0_V=PHI0_V,
-        voltage_V=v_j,
-        object_half_width=source_half_width,
-        half_angle=1e-4,
-        order=1,
-        steps_per_piece=steps_per_piece,
-        include_electrostatic=True,
-    )[0]
     fidx1 = jnp.asarray(first_degree_indices(1))
-    ref_ap = c_ap[0]
-    m_ap = c_ap[fidx1].T / ap_scales[None, :]
+
+    def aperture_map(gz, cz, l_z, l_hw, l_pk, d_z, d_bxy, es, volt, ap_xy):
+        c_ap = em_multi_ray_map(
+            gz,
+            cz,
+            l_z,
+            l_hw,
+            l_pk,
+            d_z,
+            d_bxy,
+            jnp.zeros((1, 4), dtype=jnp.float64),
+            e_steps=es,
+            phi0_V=PHI0_V,
+            voltage_V=volt,
+            object_half_width=source_half_width,
+            half_angle=1e-4,
+            order=1,
+            steps_per_piece=steps_per_piece,
+            include_electrostatic=True,
+            n_steps=n_steps_aperture,
+            **{k: v for k, v in map_kw.items() if not (k == "pad_steps" and n_steps_aperture is None)},
+        )[0]
+        ref_ap = c_ap[0]
+        m_ap = c_ap[fidx1].T / ap_scales[None, :]
+        t0_chief = safe_inv_2x2(m_ap[:2, 2:]) @ (ap_xy - ref_ap[:2])
+        return m_ap, jnp.array([[0.0, 0.0, t0_chief[0], t0_chief[1]]], dtype=jnp.float64)
+
+    ap_args = (gun_z_m, c2_z, lz[:5], lhw[:5], lpeak[:5], dz[:3], dbxy[:3], e_steps, v_j, ap_xy_j)
+    probes = len(map_kw.get("tangent_chunks") or ()) > 2  # an activity callback (see UPPER_GATE)
+    gated = (UPPER_GATE if gate_aperture is None else gate_aperture) and not probes
+    m_ap, y0_chief = (_gated_derivative(aperture_map, lambda out: out[1]) if gated else aperture_map)(*ap_args)
     det_mab = jnp.abs(m_ap[0, 2] * m_ap[1, 3] - m_ap[0, 3] * m_ap[1, 2])
     log_omega = jnp.log(jnp.pi * (r_ap_j**2)) - jnp.log(jnp.maximum(det_mab, 1e-30))
-
-    t0_chief = safe_inv_2x2(m_ap[:2, 2:]) @ (ap_xy_j - ref_ap[:2])
-    y0_chief = jnp.array([[0.0, 0.0, t0_chief[0], t0_chief[1]]], dtype=jnp.float64)
 
     sp_scales = jnp.array([source_half_width, source_half_width, source_half_angle, source_half_angle], dtype=jnp.float64)
     c_sp = em_multi_ray_map(
@@ -497,6 +550,8 @@ def upper_column_ray_map(
         order=order_upper,
         steps_per_piece=steps_per_piece,
         include_electrostatic=True,
+        n_steps=n_steps_specimen,
+        **{k: v for k, v in {**map_kw, **specimen_kw}.items() if not (k == "pad_steps" and n_steps_specimen is None)},
     )[0]
     fidx_u = jnp.asarray(first_degree_indices(order_upper))
     m_sp = c_sp[fidx_u].T / sp_scales[None, :]
@@ -518,8 +573,16 @@ def lower_column_ray_maps(
     lower_half_angle: float = 3e-3,
     order_lower: int = 3,
     steps_per_piece: int = 8,
+    map_kw: dict | None = None,
+    bundle=None,
 ) -> jnp.ndarray:
-    """Titan specimen (z=0.9 m) -> camera local map(s) supporting dynamic ``voltage_V`` and L4 ``camera.z_mm``."""
+    """Titan specimen (z=0.9 m) -> camera local map(s) supporting dynamic ``voltage_V`` and L4 ``camera.z_mm``.
+
+    ``map_kw`` (for example ``n_steps``, ``pad_steps``, ``tangent_chunks``) goes to :func:`tilted_bundle_ray_maps`.
+    ``bundle`` (specimen only; an integer, may be traced): map only that one of the five Bragg bundles
+    (0: direct beam, 1-4: the {200} kicks), shape ``(1, ...)``; each bundle is integrated independently, so
+    it equals that bundle's slice of the five-bundle result.
+    """
     lz, lhw, lgain, lhyst, dz, dgain, drot, _, _, cam_z_m = unpack_full_column_ex(u_prior, level)
     signs = jnp.zeros(9, dtype=jnp.float64) if lens_signs_9 is None else jnp.asarray(lens_signs_9, dtype=jnp.float64)
     lpeak = jnp.asarray(NOMINAL_LENS_PEAK_T) * jnp.asarray(lens_exc_9, dtype=jnp.float64) * lgain * (1.0 + signs * lhyst)
@@ -542,6 +605,8 @@ def lower_column_ray_maps(
                 jnp.stack([z0, -th_b]),
             ]
         )
+        if bundle is not None:
+            kicks_xy = kicks_xy[bundle][None]
     else:
         kicks_xy = None
 
@@ -563,7 +628,60 @@ def lower_column_ray_maps(
         tail_cutoff=TAIL_CUTOFF,
         deflector_length_m=DEFLECTOR_LENGTH_M,
         deflector_fringe_m=DEFLECTOR_FRINGE_M,
+        **dict(map_kw or {}),
     )
+
+
+@partial(jax.jit, static_argnames=("level", "steps_per_piece", "drift_unenergised"))
+def _step_budgets_batch(u_prior, exc_b, defl_b, signs_b, *, level, steps_per_piece, drift_unenergised):
+    def one(exc, defl, sgn):
+        lz, lhw, lgain, lhyst, dz, dgain, drot, c2_z, gun_z_m, cam_z_m = unpack_full_column_ex(u_prior, level)
+        lpeak = jnp.asarray(NOMINAL_LENS_PEAK_T) * exc * lgain * (1.0 + sgn * lhyst)
+        dbxy = deflector_fields_T(defl, dgain, drot)
+        e_steps = scaled_e_steps(VOLTAGE_V, gun_z_m)
+        kw = dict(steps_per_piece=steps_per_piece, drift_unenergised=drift_unenergised, pad_steps=True)
+        upper = (lz[:5], lhw[:5], lpeak[:5], dz[:3], dbxy[:3])
+        return jnp.stack([
+            em_step_budget(gun_z_m, c2_z, *upper, e_steps=e_steps, **kw),
+            em_step_budget(gun_z_m, SPECIMEN_Z_M, *upper, e_steps=e_steps, **kw),
+            em_step_budget(
+                SPECIMEN_Z_M, cam_z_m, lz[2:], lhw[2:], lpeak[2:], dz[3:], dbxy[3:], include_electrostatic=False,
+                tail_cutoff=TAIL_CUTOFF, deflector_length_m=DEFLECTOR_LENGTH_M, deflector_fringe_m=DEFLECTOR_FRINGE_M, **kw,
+            ),
+        ])
+    return jnp.max(jax.vmap(one)(exc_b, defl_b, signs_b), axis=0)
+
+
+def step_budgets(u_prior, exc_b, defl_b, signs_b, *, level: str, steps_per_piece: int, drift_unenergised: bool = False):
+    """Largest exact integrator step budgets over a batch of settings, computed on the host CPU.
+
+    Returns Python ints ``(source -> C2 aperture, source -> specimen, specimen -> camera)``, for use as
+    ``n_steps`` with ``pad_steps=True``. ``drift_unenergised=True`` is exact here: every parameter enters
+    a lens or deflector field multiplied by its excitation or command, so an element switched off has
+    zero field and zero field tangents.
+    """
+    cpu = jax.devices("cpu")[0]
+    with jax.default_device(cpu):
+        # arrays already placed on the host CPU (float64) are used as they are
+        args = [a if isinstance(a, jax.Array) else jax.device_put(np.asarray(a, np.float64), cpu) for a in (u_prior, exc_b, defl_b, signs_b)]
+        out = _step_budgets_batch(*args, level=level, steps_per_piece=steps_per_piece, drift_unenergised=drift_unenergised)
+    return tuple(int(v) for v in np.asarray(out))
+
+
+@partial(jax.jit, static_argnames=("level", "steps_per_piece", "drift_unenergised"))
+def _step_budgets_points(u_points, exc_b, defl_b, signs_b, *, level, steps_per_piece, drift_unenergised):
+    kw = dict(level=level, steps_per_piece=steps_per_piece, drift_unenergised=drift_unenergised)
+    # one point at a time (lax.map, not vmap): em_step_budget is written for an unbatched parameter vector
+    return jax.lax.map(lambda u: _step_budgets_batch(u, exc_b, defl_b, signs_b, **kw), u_points)
+
+
+def step_budgets_at_points(u_points, exc_b, defl_b, signs_b, *, level: str, steps_per_piece: int, drift_unenergised: bool = False):
+    """:func:`step_budgets` at every row of ``u_points`` in one host CPU call: an (n_points, 3) int array."""
+    cpu = jax.devices("cpu")[0]
+    with jax.default_device(cpu):
+        args = [jax.device_put(np.asarray(a, np.float64), cpu) for a in (u_points, exc_b, defl_b, signs_b)]
+        out = _step_budgets_points(*args, level=level, steps_per_piece=steps_per_piece, drift_unenergised=drift_unenergised)
+    return np.asarray(out).astype(np.int64)
 
 
 __all__ = [

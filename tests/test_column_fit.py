@@ -134,6 +134,40 @@ def test_run_lm_phase_refreshes_ev_on_small_step():
     assert ev_out[0] < 1e-6 and float(np.linalg.norm(ev_out[1])) < 1e-3
 
 
+def test_lastvalue_same_iterates_fewer_fishers(monkeypatch):
+    """TITAN_FAST=lastvalue: same iterates; a level's last trial by value when no one uses its Fisher."""
+    target = np.array([0.4, -0.3, 0.2], dtype=np.float64)
+    calls = {"fisher": 0, "value": 0}
+
+    def eval_px(u, blur=0.0, *, with_fisher=False):
+        w = 1.0 + blur  # a blur-dependent, slightly non-quadratic loss
+        diff = u - target
+        loss = 0.5 * w * float(np.sum(diff**2)) * 1e3 + 10.0 * float(np.sum(diff**4))
+        if not with_fisher:
+            calls["value"] += 1
+            return loss, 1.0, 10, []
+        calls["fisher"] += 1
+        g = w * diff * 1e3 + 40.0 * diff**3
+        h = np.diag(w * 1e3 + 120.0 * diff**2)
+        return loss, g, h, 1.0, 10, h, np.zeros((3, 3)), 1.0
+
+    def run(flags, want_ev):
+        monkeypatch.setattr(CF, "FAST", frozenset(flags))
+        calls.update(fisher=0, value=0)
+        u, ev = CF._run_lm_phase(np.zeros(3), eval_px, np.full(3, -1.0), np.full(3, 1.0), blurs_px=(2.0, 0.5, 0.0),
+                                 steps_per_blur=3, init_lam=50.0, tol=1e-9, want_ev=want_ev)
+        return u, ev, dict(calls)
+
+    for want_ev in (False, True):
+        u0, ev0, c0 = run({"trialfisher1"}, want_ev)
+        u1, ev1, c1 = run({"trialfisher1", "lastvalue"}, want_ev)
+        assert np.array_equal(u0, u1)
+        assert c1["fisher"] < c0["fisher"]
+        if want_ev:  # the returned Fisher is the one at the returned point
+            assert ev1[0] == eval_px(u1, 0.0, with_fisher=True)[0]
+            assert np.array_equal(ev1[2], ev0[2])
+
+
 def test_common_support_holdout_empty_support(monkeypatch):
     """PR #158 regression: empty holdout support must return None chi2 and support_status='empty'."""
     im = np.zeros((64, 64), dtype=np.float64)
